@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フラッシュカード 🃏</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Hiragino Maru Gothic Pro', 'Yu Gothic', sans-serif;
+    background: linear-gradient(135deg, #ffecd2, #fcb69f);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  h1 { font-size: 2rem; color: #fff; text-shadow: 2px 2px 0 #f7934c; }
+  .back { display: inline-block; margin-bottom: 10px; color: #f7934c; text-decoration: none; font-size: 1rem; font-weight: bold; }
+  .back:hover { text-decoration: underline; }
+
+  .categories {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .cat-btn {
+    padding: 10px 20px;
+    border: 3px solid transparent;
+    border-radius: 50px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #fff;
+  }
+  .cat-btn.active, .cat-btn:hover { transform: scale(1.05); }
+  .cat-btn[data-cat="animals"]  { color: #FF6B6B; border-color: #FF6B6B; }
+  .cat-btn[data-cat="animals"].active  { background: #FF6B6B; color: #fff; }
+  .cat-btn[data-cat="food"]    { color: #FFA94D; border-color: #FFA94D; }
+  .cat-btn[data-cat="food"].active    { background: #FFA94D; color: #fff; }
+  .cat-btn[data-cat="colors"]  { color: #74C0FC; border-color: #74C0FC; }
+  .cat-btn[data-cat="colors"].active  { background: #74C0FC; color: #fff; }
+  .cat-btn[data-cat="vehicles"]{ color: #69DB7C; border-color: #69DB7C; }
+  .cat-btn[data-cat="vehicles"].active{ background: #69DB7C; color: #fff; }
+
+  .score-bar {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    margin-bottom: 20px;
+    font-size: 1.1rem;
+    font-weight: bold;
+  }
+  .score-know { color: #2ecc71; }
+  .score-learn { color: #e74c3c; }
+  .score-left { color: #555; }
+
+  .card-area {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    perspective: 1000px;
+    margin-bottom: 24px;
+    min-height: 260px;
+  }
+  .card {
+    width: 320px;
+    height: 240px;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s;
+    cursor: pointer;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .card-front, .card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 24px;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  }
+  .card-front {
+    background: #fff;
+    border: 4px solid #FF6B6B;
+  }
+  .card-back {
+    background: linear-gradient(135deg, #fff3cd, #fff);
+    border: 4px solid #FFA94D;
+    transform: rotateY(180deg);
+  }
+  .card-emoji { font-size: 5rem; margin-bottom: 8px; }
+  .card-hint { font-size: 0.85rem; color: #aaa; }
+  .card-word { font-size: 2.2rem; font-weight: bold; color: #333; margin-bottom: 6px; }
+  .card-reading { font-size: 1rem; color: #888; margin-bottom: 4px; }
+  .card-jp { font-size: 1.3rem; color: #555; }
+
+  .speak-btn {
+    margin-top: 10px;
+    padding: 6px 14px;
+    background: #74C0FC;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .speak-btn:hover { background: #4dabf7; }
+
+  .btn-row {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .btn-know, .btn-learn, .btn-next {
+    padding: 14px 30px;
+    border: none;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.15s, opacity 0.15s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .btn-know  { background: #2ecc71; color: #fff; }
+  .btn-learn { background: #e74c3c; color: #fff; }
+  .btn-next  { background: #74C0FC; color: #fff; }
+  .btn-know:hover  { transform: scale(1.05); }
+  .btn-learn:hover { transform: scale(1.05); }
+  .btn-next:hover  { transform: scale(1.05); }
+  .btn-know:disabled, .btn-learn:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+  .progress-wrap {
+    max-width: 320px;
+    margin: 0 auto;
+    background: rgba(255,255,255,0.5);
+    border-radius: 10px;
+    height: 12px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #FF6B6B, #FFA94D);
+    border-radius: 10px;
+    transition: width 0.3s;
+  }
+
+  .finish-screen {
+    text-align: center;
+    background: #fff;
+    border-radius: 24px;
+    padding: 40px 30px;
+    max-width: 380px;
+    margin: 0 auto;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+    display: none;
+  }
+  .finish-screen.show { display: block; }
+  .finish-emoji { font-size: 4rem; }
+  .finish-title { font-size: 1.8rem; font-weight: bold; color: #FF6B6B; margin: 12px 0; }
+  .finish-score { font-size: 1.1rem; color: #555; margin-bottom: 20px; }
+  .restart-btn {
+    padding: 12px 30px;
+    background: #FF6B6B;
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .restart-btn:hover { background: #fa5252; }
+</style>
+</head>
+<body>
+<div class="header">
+  <a href="index.html" class="back">← もどる</a>
+  <h1>🃏 フラッシュカード</h1>
+</div>
+
+<div class="categories">
+  <button class="cat-btn active" data-cat="animals">🐾 どうぶつ</button>
+  <button class="cat-btn" data-cat="food">🍎 たべもの</button>
+  <button class="cat-btn" data-cat="colors">🌈 いろ</button>
+  <button class="cat-btn" data-cat="vehicles">🚗 のりもの</button>
+</div>
+
+<div class="score-bar">
+  <span class="score-know">✅ しってた: <span id="know-count">0</span></span>
+  <span class="score-left">📚 のこり: <span id="left-count">0</span></span>
+  <span class="score-learn">❌ まだ: <span id="learn-count">0</span></span>
+</div>
+
+<div class="card-area">
+  <div class="card" id="card">
+    <div class="card-front">
+      <span class="card-emoji" id="card-emoji">🐶</span>
+      <span class="card-hint">タップしてめくる</span>
+    </div>
+    <div class="card-back">
+      <span class="card-word" id="card-word">Dog</span>
+      <span class="card-reading" id="card-reading">ドッグ</span>
+      <span class="card-jp" id="card-jp">いぬ</span>
+      <button class="speak-btn" id="speak-btn">🔊 きく</button>
+    </div>
+  </div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+</div>
+
+<div class="btn-row" style="margin-top:16px;">
+  <button class="btn-learn" id="btn-learn" disabled>❌ まだ</button>
+  <button class="btn-next"  id="btn-next">めくる 👆</button>
+  <button class="btn-know"  id="btn-know" disabled>✅ しってた</button>
+</div>
+
+<div class="finish-screen" id="finish-screen">
+  <div class="finish-emoji">🎉</div>
+  <div class="finish-title">おわったよ！</div>
+  <div class="finish-score" id="finish-score"></div>
+  <button class="restart-btn" id="restart-btn">もういちど</button>
+</div>
+
+<script>
+const DATA = {
+  animals: [
+    {e:'🐶',w:'Dog',r:'ドッグ',j:'いぬ'},
+    {e:'🐱',w:'Cat',r:'キャット',j:'ねこ'},
+    {e:'🐰',w:'Rabbit',r:'ラビット',j:'うさぎ'},
+    {e:'🐻',w:'Bear',r:'ベア',j:'くま'},
+    {e:'🐼',w:'Panda',r:'パンダ',j:'パンダ'},
+    {e:'🐯',w:'Tiger',r:'タイガー',j:'とら'},
+    {e:'🦁',w:'Lion',r:'ライオン',j:'ライオン'},
+    {e:'🐮',w:'Cow',r:'カウ',j:'うし'},
+    {e:'🐷',w:'Pig',r:'ピッグ',j:'ぶた'},
+    {e:'🐸',w:'Frog',r:'フロッグ',j:'かえる'},
+    {e:'🐵',w:'Monkey',r:'マンキー',j:'さる'},
+    {e:'🐧',w:'Penguin',r:'ペンギン',j:'ペンギン'},
+    {e:'🐢',w:'Turtle',r:'タートル',j:'かめ'},
+    {e:'🦊',w:'Fox',r:'フォックス',j:'きつね'},
+    {e:'🐨',w:'Koala',r:'コアラ',j:'コアラ'},
+    {e:'🦋',w:'Butterfly',r:'バタフライ',j:'ちょうちょ'},
+    {e:'🐬',w:'Dolphin',r:'ドルフィン',j:'いるか'},
+    {e:'🦈',w:'Shark',r:'シャーク',j:'さめ'},
+    {e:'🐙',w:'Octopus',r:'オクトパス',j:'たこ'},
+    {e:'🦉',w:'Owl',r:'アウル',j:'ふくろう'},
+  ],
+  food: [
+    {e:'🍎',w:'Apple',r:'アップル',j:'りんご'},
+    {e:'🍊',w:'Orange',r:'オレンジ',j:'オレンジ'},
+    {e:'🍋',w:'Lemon',r:'レモン',j:'レモン'},
+    {e:'🍇',w:'Grapes',r:'グレープス',j:'ぶどう'},
+    {e:'🍓',w:'Strawberry',r:'ストロベリー',j:'いちご'},
+    {e:'🍌',w:'Banana',r:'バナナ',j:'バナナ'},
+    {e:'🍉',w:'Watermelon',r:'ウォーターメロン',j:'すいか'},
+    {e:'🍑',w:'Peach',r:'ピーチ',j:'もも'},
+    {e:'🥕',w:'Carrot',r:'キャロット',j:'にんじん'},
+    {e:'🥦',w:'Broccoli',r:'ブロッコリー',j:'ブロッコリー'},
+    {e:'🌽',w:'Corn',r:'コーン',j:'とうもろこし'},
+    {e:'🍄',w:'Mushroom',r:'マッシュルーム',j:'きのこ'},
+    {e:'🥔',w:'Potato',r:'ポテト',j:'じゃがいも'},
+    {e:'🍕',w:'Pizza',r:'ピザ',j:'ピザ'},
+    {e:'🍔',w:'Burger',r:'バーガー',j:'ハンバーガー'},
+    {e:'🍜',w:'Noodles',r:'ヌードルズ',j:'めん'},
+    {e:'🍦',w:'Ice cream',r:'アイスクリーム',j:'アイスクリーム'},
+    {e:'🍰',w:'Cake',r:'ケーキ',j:'ケーキ'},
+    {e:'🍩',w:'Donut',r:'ドーナツ',j:'ドーナツ'},
+    {e:'🥚',w:'Egg',r:'エッグ',j:'たまご'},
+  ],
+  colors: [
+    {e:'🔴',w:'Red',r:'レッド',j:'あか'},
+    {e:'🟠',w:'Orange',r:'オレンジ',j:'オレンジ'},
+    {e:'🟡',w:'Yellow',r:'イエロー',j:'きいろ'},
+    {e:'🟢',w:'Green',r:'グリーン',j:'みどり'},
+    {e:'🔵',w:'Blue',r:'ブルー',j:'あお'},
+    {e:'🟣',w:'Purple',r:'パープル',j:'むらさき'},
+    {e:'🟤',w:'Brown',r:'ブラウン',j:'ちゃいろ'},
+    {e:'⚫',w:'Black',r:'ブラック',j:'くろ'},
+    {e:'⚪',w:'White',r:'ホワイト',j:'しろ'},
+    {e:'🩷',w:'Pink',r:'ピンク',j:'ピンク'},
+  ],
+  vehicles: [
+    {e:'🚗',w:'Car',r:'カー',j:'くるま'},
+    {e:'🚌',w:'Bus',r:'バス',j:'バス'},
+    {e:'🚂',w:'Train',r:'トレイン',j:'でんしゃ'},
+    {e:'✈️',w:'Airplane',r:'エアプレーン',j:'ひこうき'},
+    {e:'🚢',w:'Ship',r:'シップ',j:'ふね'},
+    {e:'🚁',w:'Helicopter',r:'ヘリコプター',j:'ヘリコプター'},
+    {e:'🚀',w:'Rocket',r:'ロケット',j:'ロケット'},
+    {e:'🚲',w:'Bicycle',r:'バイシクル',j:'じてんしゃ'},
+    {e:'🏍️',w:'Motorcycle',r:'モーターサイクル',j:'オートバイ'},
+    {e:'🚒',w:'Fire truck',r:'ファイヤートラック',j:'しょうぼうしゃ'},
+    {e:'🚑',w:'Ambulance',r:'アンビュランス',j:'きゅうきゅうしゃ'},
+    {e:'🚓',w:'Police car',r:'ポリスカー',j:'パトカー'},
+    {e:'🛸',w:'UFO',r:'ユーエフオー',j:'UFO'},
+    {e:'⛵',w:'Sailboat',r:'セイルボート',j:'ヨット'},
+    {e:'🚜',w:'Tractor',r:'トラクター',j:'トラクター'},
+  ],
+};
+
+let cards = [];
+let current = 0;
+let knowCount = 0;
+let learnCount = 0;
+let flipped = false;
+let currentCat = 'animals';
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function loadCategory(cat) {
+  currentCat = cat;
+  cards = shuffle(DATA[cat]);
+  current = 0; knowCount = 0; learnCount = 0; flipped = false;
+  document.getElementById('finish-screen').classList.remove('show');
+  document.querySelector('.card-area').style.display = 'flex';
+  document.querySelector('.btn-row').style.display = 'flex';
+  document.querySelector('.score-bar').style.display = 'flex';
+  document.getElementById('card').classList.remove('flipped');
+  document.getElementById('btn-know').disabled = true;
+  document.getElementById('btn-learn').disabled = true;
+  document.getElementById('btn-next').textContent = 'めくる 👆';
+  updateCard();
+  updateScore();
+}
+
+function updateCard() {
+  if (current >= cards.length) { showFinish(); return; }
+  const c = cards[current];
+  document.getElementById('card-emoji').textContent = c.e;
+  document.getElementById('card-word').textContent = c.w;
+  document.getElementById('card-reading').textContent = c.r;
+  document.getElementById('card-jp').textContent = c.j;
+  const pct = (current / cards.length) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function updateScore() {
+  document.getElementById('know-count').textContent = knowCount;
+  document.getElementById('learn-count').textContent = learnCount;
+  document.getElementById('left-count').textContent = cards.length - current;
+}
+
+function flipCard() {
+  if (flipped) return;
+  flipped = true;
+  document.getElementById('card').classList.add('flipped');
+  document.getElementById('btn-know').disabled = false;
+  document.getElementById('btn-learn').disabled = false;
+  document.getElementById('btn-next').textContent = 'スキップ ⏭';
+  speak(cards[current].w);
+}
+
+function nextCard(result) {
+  if (result === 'know') knowCount++;
+  if (result === 'learn') learnCount++;
+  current++;
+  flipped = false;
+  document.getElementById('card').classList.remove('flipped');
+  document.getElementById('btn-know').disabled = true;
+  document.getElementById('btn-learn').disabled = true;
+  document.getElementById('btn-next').textContent = 'めくる 👆';
+  updateScore();
+  setTimeout(updateCard, 100);
+}
+
+function showFinish() {
+  document.querySelector('.card-area').style.display = 'none';
+  document.querySelector('.btn-row').style.display = 'none';
+  const pct = Math.round((knowCount / cards.length) * 100);
+  let msg = pct >= 80 ? '🎉 すごい！' : pct >= 50 ? '😊 よくできました！' : '💪 もっとれんしゅうしよう！';
+  document.getElementById('finish-score').innerHTML =
+    `しってた: ${knowCount} / ${cards.length}<br>${msg}`;
+  document.getElementById('finish-screen').classList.add('show');
+}
+
+function speak(word) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(word);
+  u.lang = 'en-US'; u.rate = 0.85;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+document.getElementById('card').addEventListener('click', flipCard);
+document.getElementById('btn-next').addEventListener('click', () => {
+  if (!flipped) flipCard(); else nextCard(null);
+});
+document.getElementById('btn-know').addEventListener('click', () => nextCard('know'));
+document.getElementById('btn-learn').addEventListener('click', () => nextCard('learn'));
+document.getElementById('speak-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  speak(cards[current].w);
+});
+document.getElementById('restart-btn').addEventListener('click', () => loadCategory(currentCat));
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadCategory(btn.dataset.cat);
+  });
+});
+
+loadCategory('animals');
+</script>
+</body>
+</html>
