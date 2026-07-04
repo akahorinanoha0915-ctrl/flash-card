@@ -46,6 +46,8 @@
   .cat-btn[data-cat="colors"].active  { background: #74C0FC; color: #fff; }
   .cat-btn[data-cat="vehicles"]{ color: #69DB7C; border-color: #69DB7C; }
   .cat-btn[data-cat="vehicles"].active{ background: #69DB7C; color: #fff; }
+  .cat-btn[data-cat="review"]  { color: #e74c3c; border-color: #e74c3c; }
+  .cat-btn[data-cat="review"].active  { background: #e74c3c; color: #fff; }
 
   .score-bar {
     display: flex;
@@ -193,6 +195,7 @@
   <button class="cat-btn" data-cat="food">🍎 たべもの</button>
   <button class="cat-btn" data-cat="colors">🌈 いろ</button>
   <button class="cat-btn" data-cat="vehicles">🚗 のりもの</button>
+  <button class="cat-btn" data-cat="review">🔁 ふくしゅう <span id="review-count"></span></button>
 </div>
 
 <div class="score-bar">
@@ -230,6 +233,8 @@
   <div class="finish-emoji">🎉</div>
   <div class="finish-title">おわったよ！</div>
   <div class="finish-score" id="finish-score"></div>
+  <button class="restart-btn" id="review-again-btn" style="display:none;background:#e74c3c;margin-bottom:10px">❌ まだの単語だけ もういちど</button>
+  <br>
   <button class="restart-btn" id="restart-btn">もういちど</button>
 </div>
 
@@ -316,15 +321,35 @@ let knowCount = 0;
 let learnCount = 0;
 let flipped = false;
 let currentCat = 'animals';
+let learnSession = []; // このラウンドで「まだ」にした単語
 
 function shuffle(arr) {
   return [...arr].sort(() => Math.random() - 0.5);
 }
 
-function loadCategory(cat) {
-  currentCat = cat;
-  cards = shuffle(DATA[cat]);
+// 「まだ」の単語をlocalStorageに保存して後からふくしゅうできるようにする
+const REVIEW_KEY = 'flash_review';
+function getReview() {
+  return JSON.parse(localStorage.getItem(REVIEW_KEY) || '[]');
+}
+function saveReview(list) {
+  localStorage.setItem(REVIEW_KEY, JSON.stringify(list));
+  const n = list.length;
+  document.getElementById('review-count').textContent = n > 0 ? `(${n})` : '';
+}
+function addToReview(c) {
+  const list = getReview();
+  if (!list.some(x => x.w === c.w && x.e === c.e)) list.push(c);
+  saveReview(list);
+}
+function removeFromReview(c) {
+  saveReview(getReview().filter(x => !(x.w === c.w && x.e === c.e)));
+}
+
+function startRound(list) {
+  cards = shuffle(list);
   current = 0; knowCount = 0; learnCount = 0; flipped = false;
+  learnSession = [];
   document.getElementById('finish-screen').classList.remove('show');
   document.querySelector('.card-area').style.display = 'flex';
   document.querySelector('.btn-row').style.display = 'flex';
@@ -335,6 +360,21 @@ function loadCategory(cat) {
   document.getElementById('btn-next').textContent = 'めくる 👆';
   updateCard();
   updateScore();
+}
+
+function loadCategory(cat) {
+  currentCat = cat;
+  const list = cat === 'review' ? getReview() : DATA[cat];
+  if (cat === 'review' && list.length === 0) {
+    document.querySelector('.card-area').style.display = 'none';
+    document.querySelector('.btn-row').style.display = 'none';
+    document.querySelector('.score-bar').style.display = 'none';
+    document.getElementById('finish-score').innerHTML = 'ふくしゅうする単語はないよ！<br>ぜんぶおぼえたね 🎉';
+    document.getElementById('review-again-btn').style.display = 'none';
+    document.getElementById('finish-screen').classList.add('show');
+    return;
+  }
+  startRound(list);
 }
 
 function updateCard() {
@@ -365,8 +405,9 @@ function flipCard() {
 }
 
 function nextCard(result) {
-  if (result === 'know') knowCount++;
-  if (result === 'learn') learnCount++;
+  const c = cards[current];
+  if (result === 'know') { knowCount++; removeFromReview(c); }
+  if (result === 'learn') { learnCount++; learnSession.push(c); addToReview(c); }
   current++;
   flipped = false;
   document.getElementById('card').classList.remove('flipped');
@@ -384,6 +425,13 @@ function showFinish() {
   let msg = pct >= 80 ? '🎉 すごい！' : pct >= 50 ? '😊 よくできました！' : '💪 もっとれんしゅうしよう！';
   document.getElementById('finish-score').innerHTML =
     `しってた: ${knowCount} / ${cards.length}<br>${msg}`;
+  const againBtn = document.getElementById('review-again-btn');
+  if (learnSession.length > 0) {
+    againBtn.textContent = `❌ まだの単語だけ もういちど (${learnSession.length})`;
+    againBtn.style.display = 'inline-block';
+  } else {
+    againBtn.style.display = 'none';
+  }
   document.getElementById('finish-screen').classList.add('show');
 }
 
@@ -406,6 +454,9 @@ document.getElementById('speak-btn').addEventListener('click', (e) => {
   speak(cards[current].w);
 });
 document.getElementById('restart-btn').addEventListener('click', () => loadCategory(currentCat));
+document.getElementById('review-again-btn').addEventListener('click', () => {
+  if (learnSession.length > 0) startRound(learnSession);
+});
 
 document.querySelectorAll('.cat-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -415,6 +466,7 @@ document.querySelectorAll('.cat-btn').forEach(btn => {
   });
 });
 
+saveReview(getReview()); // ふくしゅうボタンの件数表示を初期化
 loadCategory('animals');
 </script>
 </body>
